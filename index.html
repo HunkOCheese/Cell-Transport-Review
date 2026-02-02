@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cell Transport Review - Explorer's Field Guide</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 0; }
+    .selected-item { animation: pulse 1s infinite; box-shadow: 0 0 0 3px #10b981; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState } = React;
+
+    const CellTransportReview = () => {
+      // Fisher-Yates shuffle function
+      const shuffleArray = (array) => {
+        const shuffled = [...array];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return shuffled;
+      };
+
+      const allTerms = [
+        'Simple Diffusion',
+        'Facilitated Diffusion',
+        'Osmosis',
+        'Protein Pumps',
+        'Endocytosis',
+        'Exocytosis'
+      ];
+
+      const [currentSection, setCurrentSection] = useState('intro');
+      const [score, setScore] = useState(0);
+      const [totalAnswered, setTotalAnswered] = useState(0);
+      const [sortingAnswers, setSortingAnswers] = useState({ passive: [], active: [] });
+      const [sortingSubmitted, setSortingSubmitted] = useState(false);
+      const [vocabAnswers, setVocabAnswers] = useState({});
+      const [vocabSubmitted, setVocabSubmitted] = useState(false);
+      const [scenarioAnswers, setScenarioAnswers] = useState({});
+      const [scenarioSubmitted, setScenarioSubmitted] = useState({});
+      const [availableTerms, setAvailableTerms] = useState(() => shuffleArray(allTerms));
+      const [membraneAnswers, setMembraneAnswers] = useState({});
+      const [membraneSubmitted, setMembraneSubmitted] = useState(false);
+      const [availableLabels, setAvailableLabels] = useState(() => shuffleArray([
+        'Phospholipid',
+        'Glycoprotein',
+        'Channel Protein', 
+        'Cholesterol'
+      ]));
+      const [selectedTerm, setSelectedTerm] = useState(null);
+      const [selectedLabel, setSelectedLabel] = useState(null);
+
+      const correctSorting = {
+        passive: ['Simple Diffusion', 'Facilitated Diffusion', 'Osmosis'],
+        active: ['Protein Pumps', 'Endocytosis', 'Exocytosis']
+      };
+
+      const membraneLabels = {
+        phospholipid: { correct: 'Phospholipid', description: 'Makes up the bilayer - hydrophilic head, hydrophobic tails' },
+        glycoprotein: { correct: 'Glycoprotein', description: 'Protein with carbohydrate chain - helps identify things outside cell' },
+        channel: { correct: 'Channel Protein', description: 'Spans the membrane - allows passage of large/charged molecules' },
+        cholesterol: { correct: 'Cholesterol', description: 'Embedded in bilayer - stabilizes membrane flexibility' }
+      };
+
+      const checkMembrane = () => {
+        setMembraneSubmitted(true);
+        setSelectedLabel(null);
+        let correct = 0;
+        Object.keys(membraneLabels).forEach(key => {
+          if (membraneAnswers[key] === membraneLabels[key].correct) correct++;
+        });
+        setScore(prev => prev + correct);
+        setTotalAnswered(prev => prev + 4);
+      };
+
+      const handleLabelClick = (label) => {
+        if (membraneSubmitted) return;
+        setSelectedLabel(selectedLabel === label ? null : label);
+      };
+
+      const handleZoneClick = (zone) => {
+        if (membraneSubmitted) return;
+        if (membraneAnswers[zone] && !selectedLabel) {
+          const removedLabel = membraneAnswers[zone];
+          setMembraneAnswers(prev => {
+            const newAnswers = { ...prev };
+            delete newAnswers[zone];
+            return newAnswers;
+          });
+          setAvailableLabels(prev => [...prev, removedLabel]);
+          return;
+        }
+        if (!selectedLabel) return;
+        const newAnswers = { ...membraneAnswers };
+        Object.keys(newAnswers).forEach(key => {
+          if (newAnswers[key] === selectedLabel) delete newAnswers[key];
+        });
+        newAnswers[zone] = selectedLabel;
+        setMembraneAnswers(newAnswers);
+        const usedLabels = Object.values(newAnswers);
+        setAvailableLabels(['Phospholipid', 'Glycoprotein', 'Channel Protein', 'Cholesterol'].filter(l => !usedLabels.includes(l)));
+        setSelectedLabel(null);
+      };
+
+      const vocabQuestionsBase = [
+        {
+          id: 'q1',
+          question: 'The substance that gets dissolved in a solution (like salt in water)',
+          options: ['Solute', 'Solvent', 'Solution', 'Concentration'],
+          correct: 'Solute'
+        },
+        {
+          id: 'q2',
+          question: 'A lipid with a polar/hydrophilic head and non-polar/hydrophobic tail',
+          options: ['Cholesterol', 'Glycoprotein', 'Phospholipid', 'Protein Channel'],
+          correct: 'Phospholipid'
+        },
+        {
+          id: 'q3',
+          question: 'Helps stabilize the cell membrane and gives it appropriate flexibility',
+          options: ['Phospholipid', 'Glycoprotein', 'Cholesterol', 'Carbohydrate'],
+          correct: 'Cholesterol'
+        },
+        {
+          id: 'q4',
+          question: 'When both sides of the membrane have the same concentration of solute',
+          options: ['Concentration Gradient', 'Homeostasis', 'Equilibrium', 'Diffusion'],
+          correct: 'Equilibrium'
+        }
+      ];
+
+      const [vocabQuestions] = useState(() => 
+        vocabQuestionsBase.map(q => ({
+          ...q,
+          options: shuffleArray(q.options)
+        }))
+      );
+
+      const scenarioQuestions = [
+        {
+          id: 's1',
+          title: 'Scenario 1: Potassium in a Muscle Cell',
+          description: 'After a muscle contracts, potassium ions (K⁺) have built up OUTSIDE the muscle cell. The cell needs to bring potassium back inside, where there is LESS potassium than outside.',
+          image: 'potassium_muscle',
+          options: [
+            { id: 'a', text: 'Simple Diffusion - potassium is small enough to pass through' },
+            { id: 'b', text: 'Facilitated Diffusion - ions need a channel but are moving with the gradient' },
+            { id: 'c', text: 'Active Transport - muscles always use ATP for ion movement' },
+            { id: 'd', text: 'Osmosis - ions follow water into the cell' }
+          ],
+          correct: 'b',
+          explanation: 'Potassium is moving FROM high concentration (outside) TO low concentration (inside) - that\'s WITH the gradient, so no energy needed. But K⁺ is charged, so it can\'t pass through the hydrophobic tails directly. It uses potassium channels = facilitated diffusion!'
+        },
+        {
+          id: 's2',
+          title: 'Scenario 2: Amino Acids After a Meal',
+          description: 'After you eat a protein-rich meal, amino acids from digested proteins are MORE concentrated in your small intestine than inside your intestinal cells. The cells need to absorb these amino acids.',
+          image: 'amino_acid_intestine',
+          options: [
+            { id: 'a', text: 'Simple Diffusion - amino acids are small organic molecules' },
+            { id: 'b', text: 'Facilitated Diffusion - large molecules need carriers, moving with gradient' },
+            { id: 'c', text: 'Active Transport - nutrient absorption always requires energy' },
+            { id: 'd', text: 'Endocytosis - the cell engulfs clumps of amino acids' }
+          ],
+          correct: 'b',
+          explanation: 'Amino acids are moving FROM high concentration (intestine) TO low concentration (inside cells) - with the gradient, so no ATP needed. But amino acids are too large and polar to slip through the membrane directly, so they use carrier proteins = facilitated diffusion!'
+        },
+        {
+          id: 's3',
+          title: 'Scenario 3: White Blood Cell',
+          description: 'A white blood cell needs to engulf and destroy an entire bacterium that\'s outside the cell.',
+          image: 'bacteria_engulf',
+          options: [
+            { id: 'a', text: 'Facilitated Diffusion - proteins help move it across' },
+            { id: 'b', text: 'Active Transport via protein pump' },
+            { id: 'c', text: 'Endocytosis - the cell membrane wraps around the bacterium' },
+            { id: 'd', text: 'Exocytosis - pushing the bacteria into the cell' }
+          ],
+          correct: 'c',
+          explanation: 'When cells need to take in large particles or even whole cells, they use endocytosis. The membrane wraps around the particle, forming a vesicle that brings it inside. This requires ATP energy.'
+        },
+        {
+          id: 's4',
+          title: 'Scenario 4: Oxygen & CO₂',
+          description: 'Small, uncharged oxygen (O₂) molecules need to enter a cell, while carbon dioxide (CO₂) needs to exit. Both are moving from areas of high to low concentration.',
+          image: 'gas_exchange',
+          options: [
+            { id: 'a', text: 'Simple Diffusion - small nonpolar molecules pass right through the membrane' },
+            { id: 'b', text: 'Facilitated Diffusion - gases need special channels' },
+            { id: 'c', text: 'Osmosis - this is gas exchange' },
+            { id: 'd', text: 'Active Transport - moving two things at once requires energy' }
+          ],
+          correct: 'a',
+          explanation: 'O₂ and CO₂ are small and nonpolar (uncharged), so they can slip right between the phospholipids in simple diffusion. No proteins or energy needed!'
+        },
+        {
+          id: 's5',
+          title: 'Scenario 5: Nerve Cell Signaling',
+          description: 'A nerve cell needs to release neurotransmitters (packaged in vesicles) outside the cell to send a signal to the next nerve.',
+          image: 'vesicle_release',
+          options: [
+            { id: 'a', text: 'Simple Diffusion - neurotransmitters are small' },
+            { id: 'b', text: 'Facilitated Diffusion - they use channel proteins' },
+            { id: 'c', text: 'Endocytosis - bringing vesicles to the surface' },
+            { id: 'd', text: 'Exocytosis - vesicles fuse with membrane to release contents' }
+          ],
+          correct: 'd',
+          explanation: 'Exocytosis is how cells export large amounts of material. The vesicle (made by the Golgi apparatus) fuses with the cell membrane, dumping its contents outside. This requires ATP.'
+        }
+      ];
+
+      const handleTermClick = (term) => {
+        if (sortingSubmitted) return;
+        setSelectedTerm(selectedTerm === term ? null : term);
+      };
+
+      const handleCategoryClick = (category) => {
+        if (sortingSubmitted || !selectedTerm) return;
+        setSortingAnswers(prev => ({
+          ...prev,
+          [category]: [...prev[category], selectedTerm]
+        }));
+        setAvailableTerms(prev => prev.filter(t => t !== selectedTerm));
+        setSelectedTerm(null);
+      };
+
+      const handleRemoveFromCategory = (term, category) => {
+        if (sortingSubmitted) return;
+        setSortingAnswers(prev => ({
+          ...prev,
+          [category]: prev[category].filter(t => t !== term)
+        }));
+        setAvailableTerms(prev => [...prev, term]);
+      };
+
+      const checkSorting = () => {
+        setSortingSubmitted(true);
+        setSelectedTerm(null);
+        let correct = 0;
+        let total = 6;
+        
+        sortingAnswers.passive.forEach(term => {
+          if (correctSorting.passive.includes(term)) correct++;
+        });
+        sortingAnswers.active.forEach(term => {
+          if (correctSorting.active.includes(term)) correct++;
+        });
+        
+        setScore(prev => prev + correct);
+        setTotalAnswered(prev => prev + total);
+      };
+
+      const checkVocab = () => {
+        setVocabSubmitted(true);
+        let correct = 0;
+        vocabQuestions.forEach(q => {
+          if (vocabAnswers[q.id] === q.correct) correct++;
+        });
+        setScore(prev => prev + correct);
+        setTotalAnswered(prev => prev + vocabQuestions.length);
+      };
+
+      const checkScenario = (questionId) => {
+        setScenarioSubmitted(prev => ({ ...prev, [questionId]: true }));
+        const question = scenarioQuestions.find(q => q.id === questionId);
+        if (scenarioAnswers[questionId] === question.correct) {
+          setScore(prev => prev + 1);
+        }
+        setTotalAnswered(prev => prev + 1);
+      };
+
+      const ScenarioImage = ({ type }) => {
+        const baseStyle = "w-full h-48 rounded-lg flex items-center justify-center relative overflow-hidden";
+        
+        if (type === 'potassium_muscle') {
+          return (
+            <div className={`${baseStyle} bg-gradient-to-r from-rose-100 to-orange-100`}>
+              <div className="absolute inset-0 flex">
+                <div className="w-1/3 flex flex-wrap content-center justify-center gap-2 p-4">
+                  {[...Array(9)].map((_, i) => (
+                    <div key={i} className="w-7 h-7 bg-violet-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md">K⁺</div>
+                  ))}
+                </div>
+                <div className="w-1/3 flex flex-col items-center justify-center">
+                  <div className="w-4 h-32 bg-amber-600 rounded-full opacity-80"></div>
+                  <div className="w-4 h-32 bg-amber-600 rounded-full opacity-80 -mt-32 ml-3"></div>
+                  <div className="w-6 h-12 bg-blue-500 rounded-lg absolute opacity-90"></div>
+                  <div className="text-xs mt-16 font-semibold text-amber-800">Membrane</div>
+                </div>
+                <div className="w-1/3 flex flex-wrap content-center justify-center gap-2 p-4 bg-red-50/50 rounded-r-lg">
+                  {[...Array(2)].map((_, i) => (
+                    <div key={i} className="w-7 h-7 bg-violet-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-md">K⁺</div>
+                  ))}
+                </div>
+              </div>
+              <div className="absolute bottom-2 left-2 text-xs bg-white/80 px-2 py-1 rounded">Outside Cell (High K⁺)</div>
+              <div className="absolute bottom-2 right-2 text-xs bg-white/80 px-2 py-1 rounded">Muscle Cell (Low K⁺)</div>
+              <div className="absolute top-2 right-2 text-xs bg-red-200 px-2 py-1 rounded">💪 Muscle</div>
+            </div>
+          );
+        }
+        
+        if (type === 'amino_acid_intestine') {
+          return (
+            <div className={`${baseStyle} bg-gradient-to-r from-amber-50 to-pink-100`}>
+              <div className="absolute inset-0 flex">
+                <div className="w-1/3 flex flex-wrap content-center justify-center gap-1 p-3">
+                  {[...Array(8)].map((_, i) => (
+                    <div key={i} className="w-6 h-6 bg-teal-500 rounded-md flex items-center justify-center text-white text-xs font-bold shadow-md" style={{transform: `rotate(${i * 15}deg)`}}>AA</div>
+                  ))}
+                </div>
+                <div className="w-1/3 flex flex-col items-center justify-center">
+                  <div className="w-4 h-32 bg-amber-600 rounded-full opacity-80"></div>
+                  <div className="w-4 h-32 bg-amber-600 rounded-full opacity-80 -mt-32 ml-3"></div>
+                  <div className="w-8 h-14 bg-blue-500 rounded-lg absolute opacity-90"></div>
+                  <div className="text-xs mt-16 font-semibold text-amber-800">Membrane</div>
+                </div>
+                <div className="w-1/3 flex flex-wrap content-center justify-center gap-1 p-3">
+                  <div className="w-6 h-6 bg-teal-500 rounded-md flex items-center justify-center text-white text-xs font-bold shadow-md">AA</div>
+                </div>
+              </div>
+              <div className="absolute bottom-2 left-2 text-xs bg-white/80 px-2 py-1 rounded">Small Intestine (High)</div>
+              <div className="absolute bottom-2 right-2 text-xs bg-white/80 px-2 py-1 rounded">Intestinal Cell (Low)</div>
+              <div className="absolute top-2 left-2 text-xs bg-amber-200 px-2 py-1 rounded">🍗 After protein meal</div>
+            </div>
+          );
+        }
+        
+        if (type === 'bacteria_engulf') {
+          return (
+            <div className={`${baseStyle} bg-gradient-to-r from-rose-100 to-purple-100`}>
+              <div className="relative">
+                <div className="w-32 h-32 bg-pink-200 rounded-full border-4 border-pink-400 flex items-center justify-center">
+                  <div className="w-12 h-12 bg-purple-600 rounded-full"></div>
+                </div>
+                <div className="absolute -left-8 top-1/2 -translate-y-1/2 w-10 h-5 bg-green-500 rounded-full border-2 border-green-700">
+                  <div className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-0.5 bg-green-700"></div>
+                </div>
+                <div className="absolute -left-6 top-8 w-6 h-6 bg-pink-300 rounded-full border-2 border-pink-400 animate-pulse"></div>
+              </div>
+              <div className="absolute bottom-2 left-2 text-xs bg-white/80 px-2 py-1 rounded">Bacterium</div>
+              <div className="absolute bottom-2 right-2 text-xs bg-white/80 px-2 py-1 rounded">White Blood Cell</div>
+            </div>
+          );
+        }
+        
+        if (type === 'gas_exchange') {
+          return (
+            <div className={`${baseStyle} bg-gradient-to-r from-blue-100 to-red-100`}>
+              <div className="absolute inset-0 flex">
+                <div className="w-1/3 flex flex-col items-center justify-center gap-2">
+                  <div className="flex gap-1">
+                    {[...Array(4)].map((_, i) => (
+                      <div key={i} className="w-4 h-4 bg-blue-500 rounded-full shadow text-xs flex items-center justify-center text-white font-bold">O₂</div>
+                    ))}
+                  </div>
+                  <div className="text-xs text-gray-600">High O₂</div>
+                </div>
+                <div className="w-1/3 flex flex-col items-center justify-center">
+                  <div className="w-4 h-32 bg-amber-600 rounded-full opacity-80"></div>
+                  <div className="text-xs mt-2 font-semibold text-amber-800">Membrane</div>
+                </div>
+                <div className="w-1/3 flex flex-col items-center justify-center gap-2">
+                  <div className="flex gap-1">
+                    {[...Array(4)].map((_, i) => (
+                      <div key={i} className="w-5 h-5 bg-red-400 rounded-full shadow text-xs flex items-center justify-center text-white font-bold">CO₂</div>
+                    ))}
+                  </div>
+                  <div className="text-xs text-gray-600">High CO₂</div>
+                </div>
+              </div>
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 text-xs bg-white/80 px-2 py-1 rounded">Gases moving in opposite directions</div>
+            </div>
+          );
+        }
+        
+        if (type === 'vesicle_release') {
+          return (
+            <div className={`${baseStyle} bg-gradient-to-b from-purple-100 to-indigo-200`}>
+              <div className="relative">
+                <div className="w-48 h-20 bg-amber-200 rounded-t-full border-4 border-amber-500 border-b-0"></div>
+                <div className="absolute top-4 left-1/2 -translate-x-1/2">
+                  <div className="w-12 h-12 bg-emerald-400 rounded-full border-2 border-emerald-600 flex items-center justify-center">
+                    <div className="flex flex-wrap gap-0.5 p-1">
+                      {[...Array(6)].map((_, i) => (
+                        <div key={i} className="w-2 h-2 bg-yellow-400 rounded-full"></div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="text-xs text-center mt-1 font-semibold">Vesicle</div>
+                </div>
+              </div>
+              <div className="absolute bottom-2 text-xs bg-white/80 px-2 py-1 rounded">Neurotransmitters ready for release</div>
+            </div>
+          );
+        }
+        
+        return <div className={baseStyle}>Image placeholder</div>;
+      };
+
+      const renderIntro = () => (
+        <div className="min-h-screen bg-gradient-to-br from-emerald-900 via-green-800 to-teal-900 p-6 flex items-center justify-center">
+          <div className="max-w-2xl w-full">
+            <div className="bg-white/95 backdrop-blur rounded-3xl shadow-2xl p-8 border-4 border-amber-600">
+              <div className="text-center mb-8">
+                <h1 className="text-4xl font-bold text-emerald-800 mb-2" style={{fontFamily: 'Georgia, serif'}}>
+                  🌿 Cell Transport Review 🌿
+                </h1>
+                <p className="text-lg text-amber-700 font-medium">Explorer's Field Guide</p>
+              </div>
+              
+              <div className="bg-emerald-50 rounded-2xl p-6 mb-8 border-2 border-emerald-200">
+                <h2 className="text-xl font-bold text-emerald-700 mb-4">Your Mission:</h2>
+                <p className="text-gray-700 mb-4">
+                  Navigate through four challenges to prove your knowledge of cell transport:
+                </p>
+                <ul className="space-y-3 text-gray-700">
+                  <li className="flex items-center gap-3">
+                    <span className="w-8 h-8 bg-amber-500 rounded-full flex items-center justify-center text-white font-bold">1</span>
+                    <span><strong>Transport Sorting</strong> - Drag & drop transport types</span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <span className="w-8 h-8 bg-amber-500 rounded-full flex items-center justify-center text-white font-bold">2</span>
+                    <span><strong>Vocabulary Check</strong> - Match terms to definitions</span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <span className="w-8 h-8 bg-amber-500 rounded-full flex items-center justify-center text-white font-bold">3</span>
+                    <span><strong>Scenario Analysis</strong> - How would molecules cross?</span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <span className="w-8 h-8 bg-amber-500 rounded-full flex items-center justify-center text-white font-bold">4</span>
+                    <span><strong>Membrane Labeling</strong> - Identify membrane parts</span>
+                  </li>
+                </ul>
+              </div>
+              
+              <button
+                onClick={() => setCurrentSection('sorting')}
+                className="w-full py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xl font-bold rounded-xl hover:from-emerald-700 hover:to-teal-700 transition-all transform hover:scale-102 shadow-lg"
+              >
+                Begin Expedition →
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+
+      const renderSorting = () => (
+        <div className="min-h-screen bg-gradient-to-br from-emerald-900 via-green-800 to-teal-900 p-6">
+          <div className="max-w-4xl mx-auto">
+            <div className="bg-white/95 backdrop-blur rounded-3xl shadow-2xl p-8 border-4 border-amber-600">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-emerald-800" style={{fontFamily: 'Georgia, serif'}}>
+                  Challenge 1: Sort the Transport Types
+                </h2>
+                <div className="bg-amber-100 px-4 py-2 rounded-full text-amber-800 font-semibold">
+                  Score: {score}/{totalAnswered}
+                </div>
+              </div>
+              
+              <p className="text-gray-600 mb-2">
+                <strong>How to play:</strong> Tap a term to select it, then tap a category box to place it. Tap a placed term to remove it.
+              </p>
+              <p className="text-gray-600 mb-6">
+                Remember: passive transport needs NO energy, active transport REQUIRES energy (ATP).
+              </p>
+              
+              <div className="bg-gray-100 rounded-xl p-4 mb-6 min-h-20">
+                <p className="text-sm text-gray-500 mb-3 font-medium">Available Terms (tap to select):</p>
+                <div className="flex flex-wrap gap-3">
+                  {availableTerms.map(term => (
+                    <div
+                      key={term}
+                      onClick={() => handleTermClick(term)}
+                      className={`px-4 py-2 bg-white rounded-lg shadow-md border-2 font-medium cursor-pointer transition-all ${
+                        selectedTerm === term 
+                          ? 'border-emerald-500 bg-emerald-100 text-emerald-800 selected-item' 
+                          : 'border-emerald-300 text-emerald-800 hover:shadow-lg hover:border-emerald-500'
+                      } ${sortingSubmitted ? 'opacity-50 pointer-events-none' : ''}`}
+                    >
+                      {term} {selectedTerm === term && '✓'}
+                    </div>
+                  ))}
+                </div>
+                {selectedTerm && !sortingSubmitted && (
+                  <p className="text-sm text-emerald-600 mt-3 font-medium">👆 Now tap a category below to place "{selectedTerm}"</p>
+                )}
+              </div>
+              
+              <div className="grid md:grid-cols-2 gap-6 mb-6">
+                <div
+                  onClick={() => handleCategoryClick('passive')}
+                  className={`rounded-xl p-4 min-h-48 border-3 transition-all ${
+                    sortingSubmitted 
+                      ? 'bg-blue-50 border-blue-300 border-solid' 
+                      : selectedTerm
+                        ? 'bg-blue-100 border-blue-400 border-dashed cursor-pointer hover:bg-blue-200'
+                        : 'bg-blue-50/50 border-blue-300 border-dashed'
+                  }`}
+                >
+                  <h3 className="text-lg font-bold text-blue-700 mb-3 flex items-center gap-2">
+                    <span className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center text-white text-sm">P</span>
+                    Passive Transport
+                    {selectedTerm && !sortingSubmitted && <span className="text-sm font-normal ml-2">(tap to place)</span>}
+                  </h3>
+                  <p className="text-xs text-blue-600 mb-3">No energy required • High → Low concentration</p>
+                  <div className="flex flex-wrap gap-2">
+                    {sortingAnswers.passive.map(term => {
+                      const isCorrect = correctSorting.passive.includes(term);
+                      return (
+                        <div
+                          key={term}
+                          onClick={(e) => { e.stopPropagation(); handleRemoveFromCategory(term, 'passive'); }}
+                          className={`px-3 py-2 rounded-lg font-medium text-sm ${
+                            sortingSubmitted
+                              ? isCorrect
+                                ? 'bg-green-100 text-green-800 border-2 border-green-400'
+                                : 'bg-red-100 text-red-800 border-2 border-red-400'
+                              : 'bg-white text-blue-800 border-2 border-blue-300 cursor-pointer hover:bg-red-50'
+                          }`}
+                        >
+                          {term} {sortingSubmitted ? (isCorrect ? '✓' : '✗') : '×'}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                
+                <div
+                  onClick={() => handleCategoryClick('active')}
+                  className={`rounded-xl p-4 min-h-48 border-3 transition-all ${
+                    sortingSubmitted 
+                      ? 'bg-orange-50 border-orange-300 border-solid' 
+                      : selectedTerm
+                        ? 'bg-orange-100 border-orange-400 border-dashed cursor-pointer hover:bg-orange-200'
+                        : 'bg-orange-50/50 border-orange-300 border-dashed'
+                  }`}
+                >
+                  <h3 className="text-lg font-bold text-orange-700 mb-3 flex items-center gap-2">
+                    <span className="w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center text-white text-sm">A</span>
+                    Active Transport
+                    {selectedTerm && !sortingSubmitted && <span className="text-sm font-normal ml-2">(tap to place)</span>}
+                  </h3>
+                  <p className="text-xs text-orange-600 mb-3">Requires ATP energy • Low → High concentration</p>
+                  <div className="flex flex-wrap gap-2">
+                    {sortingAnswers.active.map(term => {
+                      const isCorrect = correctSorting.active.includes(term);
+                      return (
+                        <div
+                          key={term}
+                          onClick={(e) => { e.stopPropagation(); handleRemoveFromCategory(term, 'active'); }}
+                          className={`px-3 py-2 rounded-lg font-medium text-sm ${
+                            sortingSubmitted
+                              ? isCorrect
+                                ? 'bg-green-100 text-green-800 border-2 border-green-400'
+                                : 'bg-red-100 text-red-800 border-2 border-red-400'
+                              : 'bg-white text-orange-800 border-2 border-orange-300 cursor-pointer hover:bg-red-50'
+                          }`}
+                        >
+                          {term} {sortingSubmitted ? (isCorrect ? '✓' : '✗') : '×'}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+              
+              {sortingSubmitted && (
+                <div className="bg-emerald-50 rounded-xl p-4 mb-6 border-2 border-emerald-200">
+                  <h4 className="font-bold text-emerald-800 mb-2">Key Takeaway:</h4>
+                  <p className="text-emerald-700 text-sm">
+                    <strong>Passive transport</strong> (simple diffusion, facilitated diffusion, osmosis) moves molecules DOWN the concentration gradient - from high to low - requiring NO energy. 
+                    <strong> Active transport</strong> (pumps, endocytosis, exocytosis) moves molecules AGAINST the gradient - from low to high - and REQUIRES ATP energy!
+                  </p>
+                </div>
+              )}
+              
+              <div className="flex justify-between">
+                <button
+                  onClick={() => setCurrentSection('intro')}
+                  className="px-6 py-3 bg-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-300 transition-all"
+                >
+                  ← Back
+                </button>
+                {!sortingSubmitted ? (
+                  <button
+                    onClick={checkSorting}
+                    disabled={availableTerms.length > 0}
+                    className={`px-6 py-3 font-semibold rounded-xl transition-all ${
+                      availableTerms.length > 0
+                        ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    }`}
+                  >
+                    Check Answers
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setCurrentSection('vocab')}
+                    className="px-6 py-3 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-all"
+                  >
+                    Next Challenge →
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+
+      const renderVocab = () => (
+        <div className="min-h-screen bg-gradient-to-br from-emerald-900 via-green-800 to-teal-900 p-6">
+          <div className="max-w-3xl mx-auto">
+            <div className="bg-white/95 backdrop-blur rounded-3xl shadow-2xl p-8 border-4 border-amber-600">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-emerald-800" style={{fontFamily: 'Georgia, serif'}}>
+                  Challenge 2: Vocabulary Check
+                </h2>
+                <div className="bg-amber-100 px-4 py-2 rounded-full text-amber-800 font-semibold">
+                  Score: {score}/{totalAnswered}
+                </div>
+              </div>
+              
+              <p className="text-gray-600 mb-6">
+                Select the correct term for each definition.
+              </p>
+              
+              <div className="space-y-6">
+                {vocabQuestions.map((q, index) => {
+                  const isAnswered = vocabAnswers[q.id];
+                  const isCorrect = vocabAnswers[q.id] === q.correct;
+                  
+                  return (
+                    <div key={q.id} className={`p-4 rounded-xl border-2 ${
+                      vocabSubmitted
+                        ? isCorrect
+                          ? 'bg-green-50 border-green-300'
+                          : 'bg-red-50 border-red-300'
+                        : 'bg-gray-50 border-gray-200'
+                    }`}>
+                      <p className="font-medium text-gray-800 mb-3">
+                        <span className="text-emerald-600 font-bold">{index + 1}.</span> {q.question}
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {q.options.map(option => (
+                          <button
+                            key={option}
+                            onClick={() => !vocabSubmitted && setVocabAnswers(prev => ({ ...prev, [q.id]: option }))}
+                            disabled={vocabSubmitted}
+                            className={`p-3 rounded-lg text-sm font-medium transition-all ${
+                              vocabSubmitted
+                                ? option === q.correct
+                                  ? 'bg-green-200 text-green-800 border-2 border-green-400'
+                                  : vocabAnswers[q.id] === option
+                                    ? 'bg-red-200 text-red-800 border-2 border-red-400'
+                                    : 'bg-gray-100 text-gray-500'
+                                : vocabAnswers[q.id] === option
+                                  ? 'bg-emerald-200 text-emerald-800 border-2 border-emerald-400'
+                                  : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-emerald-300 hover:bg-emerald-50'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+                      {vocabSubmitted && !isCorrect && (
+                        <p className="mt-2 text-sm text-red-600">
+                          Correct answer: <strong>{q.correct}</strong>
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              
+              <div className="flex justify-between mt-8">
+                <button
+                  onClick={() => setCurrentSection('sorting')}
+                  className="px-6 py-3 bg-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-300 transition-all"
+                >
+                  ← Back
+                </button>
+                {!vocabSubmitted ? (
+                  <button
+                    onClick={checkVocab}
+                    disabled={Object.keys(vocabAnswers).length < vocabQuestions.length}
+                    className={`px-6 py-3 font-semibold rounded-xl transition-all ${
+                      Object.keys(vocabAnswers).length < vocabQuestions.length
+                        ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    }`}
+                  >
+                    Check Answers
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setCurrentSection('scenarios')}
+                    className="px-6 py-3 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-all"
+                  >
+                    Next Challenge →
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+
+      const renderScenarios = () => (
+        <div className="min-h-screen bg-gradient-to-br from-emerald-900 via-green-800 to-teal-900 p-6">
+          <div className="max-w-4xl mx-auto">
+            <div className="bg-white/95 backdrop-blur rounded-3xl shadow-2xl p-8 border-4 border-amber-600">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-emerald-800" style={{fontFamily: 'Georgia, serif'}}>
+                  Challenge 3: How Would It Cross?
+                </h2>
+                <div className="bg-amber-100 px-4 py-2 rounded-full text-amber-800 font-semibold">
+                  Score: {score}/{totalAnswered}
+                </div>
+              </div>
+              
+              <p className="text-gray-600 mb-6">
+                Analyze each scenario and determine the type of transport needed. Consider: molecule size, charge, concentration gradient, and whether energy is required.
+              </p>
+              
+              <div className="space-y-8">
+                {scenarioQuestions.map((scenario) => {
+                  const isSubmitted = scenarioSubmitted[scenario.id];
+                  const isCorrect = scenarioAnswers[scenario.id] === scenario.correct;
+                  
+                  return (
+                    <div key={scenario.id} className={`p-6 rounded-xl border-2 ${
+                      isSubmitted
+                        ? isCorrect
+                          ? 'bg-green-50 border-green-300'
+                          : 'bg-amber-50 border-amber-300'
+                        : 'bg-gray-50 border-gray-200'
+                    }`}>
+                      <h3 className="text-lg font-bold text-emerald-800 mb-3">{scenario.title}</h3>
+                      
+                      <ScenarioImage type={scenario.image} />
+                      
+                      <p className="my-4 text-gray-700">{scenario.description}</p>
+                      
+                      <div className="space-y-2">
+                        {scenario.options.map(option => (
+                          <button
+                            key={option.id}
+                            onClick={() => !isSubmitted && setScenarioAnswers(prev => ({ ...prev, [scenario.id]: option.id }))}
+                            disabled={isSubmitted}
+                            className={`w-full p-3 rounded-lg text-left text-sm transition-all ${
+                              isSubmitted
+                                ? option.id === scenario.correct
+                                  ? 'bg-green-200 text-green-800 border-2 border-green-400'
+                                  : scenarioAnswers[scenario.id] === option.id
+                                    ? 'bg-red-200 text-red-800 border-2 border-red-400'
+                                    : 'bg-gray-100 text-gray-500'
+                                : scenarioAnswers[scenario.id] === option.id
+                                  ? 'bg-emerald-200 text-emerald-800 border-2 border-emerald-400'
+                                  : 'bg-white text-gray-700 border-2 border-gray-200 hover:border-emerald-300 hover:bg-emerald-50'
+                            }`}
+                          >
+                            <span className="font-semibold">{option.id.toUpperCase()}.</span> {option.text}
+                          </button>
+                        ))}
+                      </div>
+                      
+                      {!isSubmitted && scenarioAnswers[scenario.id] && (
+                        <button
+                          onClick={() => checkScenario(scenario.id)}
+                          className="mt-4 px-4 py-2 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700 transition-all"
+                        >
+                          Check This Answer
+                        </button>
+                      )}
+                      
+                      {isSubmitted && (
+                        <div className={`mt-4 p-4 rounded-lg ${isCorrect ? 'bg-green-100' : 'bg-amber-100'}`}>
+                          <p className={`font-semibold ${isCorrect ? 'text-green-800' : 'text-amber-800'}`}>
+                            {isCorrect ? '✓ Correct!' : '✗ Not quite...'}
+                          </p>
+                          <p className={`text-sm mt-1 ${isCorrect ? 'text-green-700' : 'text-amber-700'}`}>
+                            {scenario.explanation}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              
+              <div className="flex justify-between mt-8">
+                <button
+                  onClick={() => setCurrentSection('vocab')}
+                  className="px-6 py-3 bg-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-300 transition-all"
+                >
+                  ← Back
+                </button>
+                {Object.keys(scenarioSubmitted).length === scenarioQuestions.length && (
+                  <button
+                    onClick={() => setCurrentSection('membrane')}
+                    className="px-6 py-3 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-all"
+                  >
+                    Final Challenge →
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+
+      const renderMembrane = () => (
+        <div className="min-h-screen bg-gradient-to-br from-emerald-900 via-green-800 to-teal-900 p-6">
+          <div className="max-w-4xl mx-auto">
+            <div className="bg-white/95 backdrop-blur rounded-3xl shadow-2xl p-8 border-4 border-amber-600">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-emerald-800" style={{fontFamily: 'Georgia, serif'}}>
+                  Challenge 4: Label the Membrane
+                </h2>
+                <div className="bg-amber-100 px-4 py-2 rounded-full text-amber-800 font-semibold">
+                  Score: {score}/{totalAnswered}
+                </div>
+              </div>
+              
+              <p className="text-gray-600 mb-2">
+                <strong>How to play:</strong> Tap a label to select it, then tap a "Drop here" box to place it. Tap a placed label to remove it.
+              </p>
+              
+              <div className="bg-gray-100 rounded-xl p-4 mb-6 min-h-16">
+                <p className="text-sm text-gray-500 mb-3 font-medium">Available Labels (tap to select):</p>
+                <div className="flex flex-wrap gap-3">
+                  {availableLabels.map(label => (
+                    <div
+                      key={label}
+                      onClick={() => handleLabelClick(label)}
+                      className={`px-4 py-2 bg-white rounded-lg shadow-md border-2 font-medium cursor-pointer transition-all ${
+                        selectedLabel === label 
+                          ? 'border-amber-500 bg-amber-100 text-amber-800 selected-item' 
+                          : 'border-amber-300 text-amber-800 hover:shadow-lg hover:border-amber-500'
+                      } ${membraneSubmitted ? 'opacity-50 pointer-events-none' : ''}`}
+                    >
+                      {label} {selectedLabel === label && '✓'}
+                    </div>
+                  ))}
+                </div>
+                {selectedLabel && !membraneSubmitted && (
+                  <p className="text-sm text-amber-600 mt-3 font-medium">👆 Now tap a "Drop here" box on the diagram to place "{selectedLabel}"</p>
+                )}
+              </div>
+              
+              <div className="relative bg-gradient-to-b from-sky-100 via-amber-50 to-sky-100 rounded-xl p-4 mb-6 border-2 border-gray-300">
+                <div className="absolute top-2 left-4 text-xs font-semibold text-sky-700 bg-sky-200 px-2 py-1 rounded">EXTRACELLULAR (Outside)</div>
+                <div className="absolute bottom-2 left-4 text-xs font-semibold text-sky-700 bg-sky-200 px-2 py-1 rounded">CYTOPLASM (Inside)</div>
+                
+                <svg viewBox="0 0 600 300" className="w-full h-64 md:h-80">
+                  {[...Array(12)].map((_, i) => (
+                    <g key={`top-${i}`} transform={`translate(${50 + i * 45}, 80)`}>
+                      <circle cx="15" cy="0" r="12" fill="#f59e0b" stroke="#d97706" strokeWidth="2"/>
+                      <path d="M10 12 Q8 40 12 60" stroke="#a3a3a3" strokeWidth="3" fill="none"/>
+                      <path d="M20 12 Q22 40 18 60" stroke="#a3a3a3" strokeWidth="3" fill="none"/>
+                    </g>
+                  ))}
+                  
+                  {[...Array(12)].map((_, i) => (
+                    <g key={`bottom-${i}`} transform={`translate(${50 + i * 45}, 220) scale(1, -1)`}>
+                      <circle cx="15" cy="0" r="12" fill="#f59e0b" stroke="#d97706" strokeWidth="2"/>
+                      <path d="M10 12 Q8 40 12 60" stroke="#a3a3a3" strokeWidth="3" fill="none"/>
+                      <path d="M20 12 Q22 40 18 60" stroke="#a3a3a3" strokeWidth="3" fill="none"/>
+                    </g>
+                  ))}
+                  
+                  <g transform="translate(250, 58)">
+                    <path d="M0 25 Q-10 85 0 145 L25 155 L50 155 Q60 85 50 25 L25 12 Z" fill="#3b82f6" stroke="#1d4ed8" strokeWidth="3"/>
+                    <ellipse cx="25" cy="85" rx="12" ry="55" fill="#93c5fd" opacity="0.6"/>
+                  </g>
+                  
+                  <g transform="translate(8, 55)">
+                    <ellipse cx="20" cy="90" rx="18" ry="35" fill="#8b5cf6" stroke="#6d28d9" strokeWidth="2"/>
+                    <circle cx="20" cy="45" r="6" fill="#22c55e" stroke="#16a34a" strokeWidth="2"/>
+                    <line x1="20" y1="55" x2="20" y2="51" stroke="#16a34a" strokeWidth="2"/>
+                    <circle cx="10" cy="30" r="5" fill="#22c55e" stroke="#16a34a" strokeWidth="2"/>
+                    <line x1="15" y1="42" x2="13" y2="35" stroke="#16a34a" strokeWidth="2"/>
+                    <circle cx="30" cy="30" r="5" fill="#22c55e" stroke="#16a34a" strokeWidth="2"/>
+                    <line x1="25" y1="42" x2="27" y2="35" stroke="#16a34a" strokeWidth="2"/>
+                    <circle cx="5" cy="15" r="4" fill="#22c55e" stroke="#16a34a" strokeWidth="2"/>
+                    <line x1="9" y1="26" x2="7" y2="19" stroke="#16a34a" strokeWidth="2"/>
+                    <circle cx="35" cy="15" r="4" fill="#22c55e" stroke="#16a34a" strokeWidth="2"/>
+                    <line x1="31" y1="26" x2="33" y2="19" stroke="#16a34a" strokeWidth="2"/>
+                  </g>
+                  
+                  <g transform="translate(510, 115)">
+                    <path d="M0 0 L10 30 L20 30 L25 50 L15 50 L10 35 L0 35 Z" fill="#ec4899" stroke="#db2777" strokeWidth="2"/>
+                  </g>
+                  <g transform="translate(545, 115)">
+                    <path d="M0 0 L10 30 L20 30 L25 50 L15 50 L10 35 L0 35 Z" fill="#ec4899" stroke="#db2777" strokeWidth="2"/>
+                  </g>
+                  
+                  <line x1="335" y1="80" x2="360" y2="45" stroke="#666" strokeWidth="2" strokeDasharray="4"/>
+                  <circle cx="335" cy="80" r="4" fill="#666"/>
+                  
+                  <line x1="275" y1="220" x2="275" y2="260" stroke="#666" strokeWidth="2" strokeDasharray="4"/>
+                  <circle cx="275" cy="210" r="4" fill="#666"/>
+                  
+                  <line x1="28" y1="15" x2="28" y2="0" stroke="#666" strokeWidth="2" strokeDasharray="4"/>
+                  <circle cx="28" cy="30" r="4" fill="#666"/>
+                  
+                  <line x1="557" y1="165" x2="580" y2="200" stroke="#666" strokeWidth="2" strokeDasharray="4"/>
+                  <circle cx="557" cy="165" r="4" fill="#666"/>
+                </svg>
+                
+                <div 
+                  className="absolute right-32 top-8 md:right-36 md:top-10"
+                  onClick={() => handleZoneClick('phospholipid')}
+                >
+                  <div 
+                    className={`min-w-28 px-3 py-2 rounded-lg text-sm font-medium text-center transition-all cursor-pointer ${
+                      membraneSubmitted
+                        ? membraneAnswers.phospholipid === membraneLabels.phospholipid.correct
+                          ? 'bg-green-200 text-green-800 border-2 border-green-500'
+                          : membraneAnswers.phospholipid
+                            ? 'bg-red-200 text-red-800 border-2 border-red-500'
+                            : 'bg-red-100 text-red-600 border-2 border-red-300'
+                        : membraneAnswers.phospholipid
+                          ? 'bg-amber-200 text-amber-800 border-2 border-amber-400 hover:bg-red-100'
+                          : selectedLabel
+                            ? 'bg-amber-100 text-amber-700 border-2 border-dashed border-amber-400 hover:bg-amber-200'
+                            : 'bg-gray-200 text-gray-500 border-2 border-dashed border-gray-400'
+                    }`}
+                  >
+                    {membraneAnswers.phospholipid ? `${membraneAnswers.phospholipid}${!membraneSubmitted ? ' ×' : ''}` : 'Drop here'}
+                    {membraneSubmitted && membraneAnswers.phospholipid !== membraneLabels.phospholipid.correct && (
+                      <div className="text-xs mt-1">→ {membraneLabels.phospholipid.correct}</div>
+                    )}
+                  </div>
+                </div>
+                
+                <div 
+                  className="absolute left-1/2 -translate-x-1/2 bottom-2 md:bottom-4"
+                  onClick={() => handleZoneClick('channel')}
+                >
+                  <div 
+                    className={`min-w-28 px-3 py-2 rounded-lg text-sm font-medium text-center transition-all cursor-pointer ${
+                      membraneSubmitted
+                        ? membraneAnswers.channel === membraneLabels.channel.correct
+                          ? 'bg-green-200 text-green-800 border-2 border-green-500'
+                          : membraneAnswers.channel
+                            ? 'bg-red-200 text-red-800 border-2 border-red-500'
+                            : 'bg-red-100 text-red-600 border-2 border-red-300'
+                        : membraneAnswers.channel
+                          ? 'bg-amber-200 text-amber-800 border-2 border-amber-400 hover:bg-red-100'
+                          : selectedLabel
+                            ? 'bg-amber-100 text-amber-700 border-2 border-dashed border-amber-400 hover:bg-amber-200'
+                            : 'bg-gray-200 text-gray-500 border-2 border-dashed border-gray-400'
+                    }`}
+                  >
+                    {membraneAnswers.channel ? `${membraneAnswers.channel}${!membraneSubmitted ? ' ×' : ''}` : 'Drop here'}
+                    {membraneSubmitted && membraneAnswers.channel !== membraneLabels.channel.correct && (
+                      <div className="text-xs mt-1">→ {membraneLabels.channel.correct}</div>
+                    )}
+                  </div>
+                </div>
+                
+                <div 
+                  className="absolute left-2 top-1 md:left-2 md:top-1"
+                  onClick={() => handleZoneClick('glycoprotein')}
+                >
+                  <div 
+                    className={`min-w-28 px-3 py-2 rounded-lg text-sm font-medium text-center transition-all cursor-pointer ${
+                      membraneSubmitted
+                        ? membraneAnswers.glycoprotein === membraneLabels.glycoprotein.correct
+                          ? 'bg-green-200 text-green-800 border-2 border-green-500'
+                          : membraneAnswers.glycoprotein
+                            ? 'bg-red-200 text-red-800 border-2 border-red-500'
+                            : 'bg-red-100 text-red-600 border-2 border-red-300'
+                        : membraneAnswers.glycoprotein
+                          ? 'bg-amber-200 text-amber-800 border-2 border-amber-400 hover:bg-red-100'
+                          : selectedLabel
+                            ? 'bg-amber-100 text-amber-700 border-2 border-dashed border-amber-400 hover:bg-amber-200'
+                            : 'bg-gray-200 text-gray-500 border-2 border-dashed border-gray-400'
+                    }`}
+                  >
+                    {membraneAnswers.glycoprotein ? `${membraneAnswers.glycoprotein}${!membraneSubmitted ? ' ×' : ''}` : 'Drop here'}
+                    {membraneSubmitted && membraneAnswers.glycoprotein !== membraneLabels.glycoprotein.correct && (
+                      <div className="text-xs mt-1">→ {membraneLabels.glycoprotein.correct}</div>
+                    )}
+                  </div>
+                </div>
+                
+                <div 
+                  className="absolute right-2 bottom-12 md:right-2 md:bottom-16"
+                  onClick={() => handleZoneClick('cholesterol')}
+                >
+                  <div 
+                    className={`min-w-28 px-3 py-2 rounded-lg text-sm font-medium text-center transition-all cursor-pointer ${
+                      membraneSubmitted
+                        ? membraneAnswers.cholesterol === membraneLabels.cholesterol.correct
+                          ? 'bg-green-200 text-green-800 border-2 border-green-500'
+                          : membraneAnswers.cholesterol
+                            ? 'bg-red-200 text-red-800 border-2 border-red-500'
+                            : 'bg-red-100 text-red-600 border-2 border-red-300'
+                        : membraneAnswers.cholesterol
+                          ? 'bg-amber-200 text-amber-800 border-2 border-amber-400 hover:bg-red-100'
+                          : selectedLabel
+                            ? 'bg-amber-100 text-amber-700 border-2 border-dashed border-amber-400 hover:bg-amber-200'
+                            : 'bg-gray-200 text-gray-500 border-2 border-dashed border-gray-400'
+                    }`}
+                  >
+                    {membraneAnswers.cholesterol ? `${membraneAnswers.cholesterol}${!membraneSubmitted ? ' ×' : ''}` : 'Drop here'}
+                    {membraneSubmitted && membraneAnswers.cholesterol !== membraneLabels.cholesterol.correct && (
+                      <div className="text-xs mt-1">→ {membraneLabels.cholesterol.correct}</div>
+                    )}
+                  </div>
+                </div>
+              </div>
+              
+              <div className="bg-gray-50 rounded-xl p-4 mb-6 border border-gray-200">
+                <p className="text-sm font-semibold text-gray-700 mb-2">Color Key:</p>
+                <div className="flex flex-wrap gap-4 text-xs">
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded-full bg-amber-500 border border-amber-600"></div>
+                    <span>Phospholipid heads (hydrophilic)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-gray-400"></div>
+                    <span>Phospholipid tails (hydrophobic)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-blue-500"></div>
+                    <span>Proteins</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded-full bg-green-500"></div>
+                    <span>Carbohydrates</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded bg-pink-500"></div>
+                    <span>Cholesterol</span>
+                  </div>
+                </div>
+              </div>
+              
+              {membraneSubmitted && (
+                <div className="bg-emerald-50 rounded-xl p-4 mb-6 border-2 border-emerald-200">
+                  <h4 className="font-bold text-emerald-800 mb-2">Membrane Structure Summary:</h4>
+                  <div className="grid md:grid-cols-2 gap-2 text-sm text-emerald-700">
+                    {Object.entries(membraneLabels).map(([key, value]) => (
+                      <div key={key} className="flex items-start gap-2">
+                        <span className="font-semibold">{value.correct}:</span>
+                        <span>{value.description}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              <div className="flex justify-between">
+                <button
+                  onClick={() => setCurrentSection('scenarios')}
+                  className="px-6 py-3 bg-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-300 transition-all"
+                >
+                  ← Back
+                </button>
+                {!membraneSubmitted ? (
+                  <button
+                    onClick={checkMembrane}
+                    disabled={Object.keys(membraneAnswers).length < 4}
+                    className={`px-6 py-3 font-semibold rounded-xl transition-all ${
+                      Object.keys(membraneAnswers).length < 4
+                        ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    }`}
+                  >
+                    Check Answers
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setCurrentSection('results')}
+                    className="px-6 py-3 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-all"
+                  >
+                    See Final Results →
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+
+      const renderResults = () => {
+        const percentage = Math.round((score / totalAnswered) * 100);
+        let message, emoji;
+        
+        if (percentage >= 90) {
+          message = "Outstanding Explorer! You've mastered cell transport!";
+          emoji = "🏆";
+        } else if (percentage >= 75) {
+          message = "Great job! You have a solid understanding of cell transport.";
+          emoji = "🌟";
+        } else if (percentage >= 60) {
+          message = "Good effort! Review the concepts you missed and try again.";
+          emoji = "📚";
+        } else {
+          message = "Keep studying! Review your notes and give it another shot.";
+          emoji = "💪";
+        }
+        
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-emerald-900 via-green-800 to-teal-900 p-6 flex items-center justify-center">
+            <div className="max-w-2xl w-full">
+              <div className="bg-white/95 backdrop-blur rounded-3xl shadow-2xl p-8 border-4 border-amber-600 text-center">
+                <div className="text-6xl mb-4">{emoji}</div>
+                <h2 className="text-3xl font-bold text-emerald-800 mb-4" style={{fontFamily: 'Georgia, serif'}}>
+                  Expedition Complete!
+                </h2>
+                
+                <div className="bg-gradient-to-r from-emerald-100 to-teal-100 rounded-2xl p-6 mb-6">
+                  <p className="text-5xl font-bold text-emerald-700 mb-2">
+                    {score} / {totalAnswered}
+                  </p>
+                  <p className="text-2xl text-emerald-600 font-semibold">
+                    {percentage}%
+                  </p>
+                </div>
+                
+                <p className="text-lg text-gray-700 mb-8">{message}</p>
+                
+                <div className="bg-amber-50 rounded-xl p-4 mb-6 text-left border-2 border-amber-200">
+                  <h3 className="font-bold text-amber-800 mb-2">Quick Review:</h3>
+                  <ul className="text-sm text-amber-700 space-y-1">
+                    <li>• <strong>Passive:</strong> No energy, high → low concentration</li>
+                    <li>• <strong>Active:</strong> Uses ATP, low → high concentration</li>
+                    <li>• <strong>Small/nonpolar:</strong> Simple diffusion</li>
+                    <li>• <strong>Large/charged:</strong> Need proteins (facilitated or pumps)</li>
+                    <li>• <strong>Bulk materials:</strong> Endo/exocytosis with vesicles</li>
+                  </ul>
+                </div>
+                
+                <button
+                  onClick={() => {
+                    setCurrentSection('intro');
+                    setScore(0);
+                    setTotalAnswered(0);
+                    setSortingAnswers({ passive: [], active: [] });
+                    setSortingSubmitted(false);
+                    setVocabAnswers({});
+                    setVocabSubmitted(false);
+                    setScenarioAnswers({});
+                    setScenarioSubmitted({});
+                    setAvailableTerms(shuffleArray(allTerms));
+                    setMembraneAnswers({});
+                    setMembraneSubmitted(false);
+                    setAvailableLabels(shuffleArray(['Phospholipid', 'Glycoprotein', 'Channel Protein', 'Cholesterol']));
+                    setSelectedTerm(null);
+                    setSelectedLabel(null);
+                  }}
+                  className="px-8 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xl font-bold rounded-xl hover:from-emerald-700 hover:to-teal-700 transition-all shadow-lg"
+                >
+                  Try Again 🔄
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      return (
+        <div className="font-sans">
+          {currentSection === 'intro' && renderIntro()}
+          {currentSection === 'sorting' && renderSorting()}
+          {currentSection === 'vocab' && renderVocab()}
+          {currentSection === 'scenarios' && renderScenarios()}
+          {currentSection === 'membrane' && renderMembrane()}
+          {currentSection === 'results' && renderResults()}
+        </div>
+      );
+    };
+
+    ReactDOM.render(<CellTransportReview />, document.getElementById('root'));
+  </script>
+</body>
+</html>
